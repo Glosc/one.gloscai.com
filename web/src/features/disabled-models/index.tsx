@@ -66,6 +66,10 @@ export function DisabledModels() {
   const [newChannelId, setNewChannelId] = useState('')
   const [expiresIn, setExpiresIn] = useState('600')
   const [remark, setRemark] = useState('')
+  const expireOptions = EXPIRE_OPTIONS.map((option) => ({
+    value: option.value,
+    label: t(option.label),
+  }))
 
   const params = useMemo(
     () => ({
@@ -216,20 +220,23 @@ export function DisabledModels() {
                   className='h-9 w-full'
                 />
                 <Select
-                  items={EXPIRE_OPTIONS}
+                  items={expireOptions}
                   value={expiresIn}
                   onValueChange={(value) => {
                     if (value !== null) setExpiresIn(value)
                   }}
                 >
-                  <SelectTrigger className='h-9 w-full'>
+                  <SelectTrigger
+                    aria-label={t('Expires')}
+                    className='h-9 w-full'
+                  >
                     <SelectValue placeholder={t('Expires')} />
                   </SelectTrigger>
                   <SelectContent alignItemWithTrigger={false}>
                     <SelectGroup>
-                      {EXPIRE_OPTIONS.map((option) => (
+                      {expireOptions.map((option) => (
                         <SelectItem key={option.value} value={option.value}>
-                          {t(option.label)}
+                          {option.label}
                         </SelectItem>
                       ))}
                     </SelectGroup>

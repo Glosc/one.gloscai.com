@@ -1,3 +1,4 @@
+import { parseModelsString } from '@/features/channels/lib/model-mapping-validation'
 import type { Channel, SearchChannelsResponse } from '@/features/channels/types'
 import { api } from '@/lib/api'
 
@@ -72,5 +73,8 @@ export async function getEnabledChannelsByModel(
       page_size: 10000,
     },
   })
-  return res.data.data?.items ?? []
+  // Channel search is a substring match, but disabling targets one exact model.
+  return (res.data.data?.items ?? []).filter((channel) =>
+    parseModelsString(channel.models).includes(modelName)
+  )
 }

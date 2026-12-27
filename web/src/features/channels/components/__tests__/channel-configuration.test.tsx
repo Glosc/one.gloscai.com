@@ -2061,6 +2061,37 @@ test('ordinary edits discover models with saved settings and keep removed draft 
   expect(put).not.toHaveBeenCalled()
 })
 
+test('a required models error tracks selection and clearing only after submitting a new channel', async () => {
+  const user = userEvent.setup()
+  render(<ConfigurationHarness />)
+  await user.click(
+    await screen.findByRole('option', { name: 'OpenAI Built-in #1' })
+  )
+  fireEvent.change(screen.getByLabelText('API Key *'), {
+    target: { value: 'draft-key' },
+  })
+  const models = within(screen.getByRole('group', { name: 'Models' }))
+  const input = models.getByRole('combobox', {
+    name: 'Select models or add custom ones',
+  })
+  await user.type(input, 'gpt-4,')
+  await user.tab()
+  await user.click(screen.getByRole('button', { name: 'Clear All' }))
+  expect(models.queryByText('Models are required')).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+  expect(await models.findByText('Models are required')).toBeVisible()
+  expect(input).toHaveAttribute('aria-invalid', 'true')
+  await user.type(input, 'gpt-4,')
+  await user.tab()
+  expect(models.getByRole('button', { name: 'gpt-4' })).toBeVisible()
+  expect(models.queryByText('Models are required')).not.toBeInTheDocument()
+  expect(input).not.toHaveAttribute('aria-invalid', 'true')
+
+  await user.click(screen.getByRole('button', { name: 'Clear All' }))
+  expect(await models.findByText('Models are required')).toBeVisible()
+})
+
 test('model configuration replaces the selected-count badge at the right of the model field header', async () => {
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await screen.findByDisplayValue('Existing channel')

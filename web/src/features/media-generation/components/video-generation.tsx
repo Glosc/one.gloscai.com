@@ -1,3 +1,16 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import {
+  AlertCircle,
+  Clapperboard,
+  Clock,
+  Film,
+  Image,
+  Link2,
+  PlayCircle,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+} from 'lucide-react'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -17,22 +30,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import {
-  AlertCircle,
-  Clapperboard,
-  Clock,
-  Film,
-  Image,
-  Link2,
-  PlayCircle,
-  RotateCcw,
-  Sparkles,
-  Trash2,
-} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { formatDateTimeObject } from '@/lib/time'
+
+import { ModelSelector, GroupSelector } from '@/components/model-group-selector'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -65,7 +66,9 @@ import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { ModelSelector, GroupSelector } from '@/components/model-group-selector'
+import { formatDateTimeObject } from '@/lib/time'
+import { useAuthStore } from '@/stores/auth-store'
+
 import { fetchVideoTask, submitVideoGeneration } from '../api'
 import {
   clearVideoHistory,
@@ -190,6 +193,12 @@ function compactObject<T extends Record<string, unknown>>(
 }
 
 export function VideoGeneration() {
+  const userId = useAuthStore((state) => state.auth.user?.id)
+  if (!userId) return null
+  return <VideoGenerationForm key={userId} userId={userId} />
+}
+
+function VideoGenerationForm(props: { userId: number }) {
   const { t } = useTranslation()
   const { models, groups, isLoadingModels } = useMediaModels('video')
 
@@ -216,8 +225,7 @@ export function VideoGeneration() {
   const [taskId, setTaskId] = useState('')
   const [submitStatus, setSubmitStatus] = useState<VideoTaskStatus | null>(null)
   const activeHistoryItemRef = useRef<VideoGenerationHistoryItem | null>(null)
-  const [history, setHistory] =
-    useState<VideoGenerationHistoryItem[]>(getVideoHistory)
+  const [history, setHistory] = useState(() => getVideoHistory(props.userId))
 
   const selectedModel = model || models[0]?.value || ''
   const selectedModelInfo = models.find((item) => item.value === selectedModel)
@@ -239,11 +247,8 @@ export function VideoGeneration() {
     includesModelPart(selectedModel, 'image2video')
   const isAliI2VModel = isAliModel && isI2VModel
   const isKeyframeModel = includesModelPart(selectedModel, 'kf2v')
-  const effectiveMode = isT2VModel
-    ? 'text'
-    : isAliI2VModel && mode === 'text'
-      ? 'first-frame'
-      : mode
+  const imageMode = isAliI2VModel && mode === 'text' ? 'first-frame' : mode
+  const effectiveMode = isT2VModel ? 'text' : imageMode
   const isTextMode = effectiveMode === 'text'
   const usesWan27TextParams = isAliModel && isTextMode && isWan27
   const usesWan27Media = isAliModel && !isTextMode && isWan27
@@ -257,11 +262,8 @@ export function VideoGeneration() {
   const resolutionOptions =
     isAliModel && isWan27 ? WAN27_RESOLUTION_OPTIONS : RESOLUTION_OPTIONS
   const effectiveResolution = getValidResolution(resolution, resolutionOptions)
-  const selectedSize = isAliModel
-    ? usesLegacyTextSize
-      ? legacySize
-      : effectiveResolution
-    : standardSize
+  const aliSize = usesLegacyTextSize ? legacySize : effectiveResolution
+  const selectedSize = isAliModel ? aliSize : standardSize
   const selectedModeOption = MODE_OPTIONS.find(
     (option) => option.value === effectiveMode
   )
@@ -418,7 +420,7 @@ export function VideoGeneration() {
         task: data,
       })
       activeHistoryItemRef.current = historyItem
-      setHistory(saveVideoHistoryItem(historyItem))
+      setHistory(saveVideoHistoryItem(historyItem, props.userId))
       if (data.taskId) {
         setTaskId(data.taskId)
       } else if (data.status !== 'completed' || !data.url) {
@@ -433,7 +435,7 @@ export function VideoGeneration() {
   })
 
   const pollQuery = useQuery({
-    queryKey: ['video-task', taskId],
+    queryKey: ['video-task', props.userId, taskId],
     queryFn: () => fetchVideoTask(taskId),
     enabled: Boolean(taskId),
     refetchInterval: (query) => {
@@ -462,8 +464,8 @@ export function VideoGeneration() {
       task: current,
     }
     activeHistoryItemRef.current = updatedItem
-    setHistory(saveVideoHistoryItem(updatedItem))
-  }, [current])
+    setHistory(saveVideoHistoryItem(updatedItem, props.userId))
+  }, [current, props.userId])
 
   const isBusy =
     submitMutation.isPending ||
@@ -692,36 +694,31 @@ export function VideoGeneration() {
                 </Field>
 
                 <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-                  {usesWan27TextParams ? (
-                    <>
-                      <SelectField
-                        label={t('Resolution')}
-                        value={effectiveResolution}
-                        options={resolutionOptions}
-                        onChange={setResolution}
-                      />
-                      <SelectField
-                        label={t('Ratio')}
-                        value={ratio}
-                        options={RATIO_OPTIONS}
-                        onChange={setRatio}
-                      />
-                    </>
-                  ) : usesLegacyTextSize ? (
-                    <SelectField
-                      label={t('Size')}
-                      value={legacySize}
-                      options={LEGACY_SIZE_OPTIONS}
-                      onChange={setLegacySize}
-                    />
-                  ) : isAliModel ? (
+                  {isAliModel && !usesLegacyTextSize && (
                     <SelectField
                       label={t('Resolution')}
                       value={effectiveResolution}
                       options={resolutionOptions}
                       onChange={setResolution}
                     />
-                  ) : (
+                  )}
+                  {usesWan27TextParams && (
+                    <SelectField
+                      label={t('Ratio')}
+                      value={ratio}
+                      options={RATIO_OPTIONS}
+                      onChange={setRatio}
+                    />
+                  )}
+                  {usesLegacyTextSize && (
+                    <SelectField
+                      label={t('Size')}
+                      value={legacySize}
+                      options={LEGACY_SIZE_OPTIONS}
+                      onChange={setLegacySize}
+                    />
+                  )}
+                  {!isAliModel && (
                     <SelectField
                       label={t('Size')}
                       value={standardSize}
@@ -833,7 +830,10 @@ export function VideoGeneration() {
         <VideoHistory
           history={history}
           onRestore={handleRestore}
-          onClear={() => setHistory(clearVideoHistory())}
+          onClear={() => {
+            activeHistoryItemRef.current = null
+            setHistory(clearVideoHistory(props.userId))
+          }}
         />
       </div>
 
@@ -1067,13 +1067,9 @@ function VideoHistory({
             >
               <div className='flex items-start gap-3'>
                 <div className='bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-md'>
-                  {item.task.status === 'completed' ? (
-                    <PlayCircle />
-                  ) : item.mode === 'text' ? (
-                    <Film />
-                  ) : (
-                    <Image />
-                  )}
+                  {item.task.status === 'completed' && <PlayCircle />}
+                  {item.task.status !== 'completed' &&
+                    (item.mode === 'text' ? <Film /> : <Image />)}
                 </div>
                 <div className='min-w-0 flex-1'>
                   <div className='truncate text-sm font-medium'>

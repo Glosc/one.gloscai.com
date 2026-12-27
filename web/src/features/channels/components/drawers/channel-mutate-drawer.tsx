@@ -909,6 +909,17 @@ export function ChannelMutateDrawer({
     ? addModeOptions.filter((option) => option.value !== 'batch')
     : addModeOptions
 
+  const isSubmitted = form.formState.isSubmitted
+  const setModels = useCallback(
+    (models: string) => {
+      form.setValue('models', models, {
+        shouldDirty: true,
+        shouldValidate: isSubmitted,
+      })
+    },
+    [form, isSubmitted]
+  )
+
   const selectProvider = useCallback(
     (target: ChannelProviderTarget) => {
       if (!canEditSensitive) return
@@ -953,9 +964,7 @@ export function ChannelMutateDrawer({
           form.setValue('name', plugin.name)
         }
         if (plugin.models.length) {
-          form.setValue('models', formatModelsArray(plugin.models), {
-            shouldDirty: true,
-          })
+          setModels(formatModelsArray(plugin.models))
         }
         const baseUrl = nextTaskPluginBaseUrl(
           form.getValues('base_url'),
@@ -993,6 +1002,7 @@ export function ChannelMutateDrawer({
       providerTarget,
       isEditing,
       form,
+      setModels,
       t,
       taskPluginOptionsQuery.data,
     ]
@@ -1327,10 +1337,10 @@ export function ChannelMutateDrawer({
       const finalModels = merge
         ? formatModelsArray([...currentModelsArray, ...newModels])
         : formatModelsArray(newModels)
-      form.setValue('models', finalModels)
+      setModels(finalModels)
       return newModels.length
     },
-    [currentModelsArray, form]
+    [currentModelsArray, setModels]
   )
 
   // Ordinary edits use the saved channel. Advanced Custom retains its existing
@@ -1439,9 +1449,9 @@ export function ChannelMutateDrawer({
   }, [basicModels, updateModels, t])
 
   const handleClearModels = useCallback(() => {
-    form.setValue('models', '')
+    setModels('')
     toast.success(t('Cleared all models'))
-  }, [form, t])
+  }, [setModels, t])
 
   const handleCopyModels = useCallback(async () => {
     const models = form.getValues('models')
@@ -1481,9 +1491,9 @@ export function ChannelMutateDrawer({
   // Handle model selection change from MultiSelect
   const handleModelsChange = useCallback(
     (selected: string[]) => {
-      form.setValue('models', selected.join(','))
+      setModels(selected.join(','))
     },
-    [form]
+    [setModels]
   )
 
   const taskPluginExtensionOptions = useMemo(
@@ -1521,9 +1531,9 @@ export function ChannelMutateDrawer({
         if (!models.includes(model)) models.push(model)
       }
       form.setValue('task_extend_plugin_keys', keys, { shouldDirty: true })
-      form.setValue('models', models.join(','), { shouldDirty: true })
+      setModels(models.join(','))
     },
-    [form, taskPluginOptionsQuery.data]
+    [form, setModels, taskPluginOptionsQuery.data]
   )
 
   const raiseMappingDraft = useCallback(
@@ -1585,9 +1595,9 @@ export function ChannelMutateDrawer({
       }
       syncedAliasesRef.current = aliasSet
       syncedTargetsRef.current = targetSet
-      form.setValue('models', formatModelsArray(models))
+      setModels(formatModelsArray(models))
     },
-    [form]
+    [form, setModels]
   )
 
   const applyMappingPairs = useCallback(

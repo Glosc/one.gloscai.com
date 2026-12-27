@@ -1,3 +1,5 @@
+import { useMutation } from '@tanstack/react-query'
+import { Clock, ImageIcon, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -17,11 +19,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
-import { Clock, ImageIcon, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { formatDateTimeObject } from '@/lib/time'
+
+import { ModelSelector, GroupSelector } from '@/components/model-group-selector'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -41,7 +42,9 @@ import {
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { ModelSelector, GroupSelector } from '@/components/model-group-selector'
+import { formatDateTimeObject } from '@/lib/time'
+import { useAuthStore } from '@/stores/auth-store'
+
 import { generateImage } from '../api'
 import {
   clearImageHistory,
@@ -67,6 +70,12 @@ function resolveImageSrc(item: ImageGenerationResult): string {
 }
 
 export function ImageGeneration() {
+  const userId = useAuthStore((state) => state.auth.user?.id)
+  if (!userId) return null
+  return <ImageGenerationForm key={userId} userId={userId} />
+}
+
+function ImageGenerationForm(props: { userId: number }) {
   const { t } = useTranslation()
   const { models, groups, isLoadingModels } = useMediaModels('image')
 
@@ -78,8 +87,7 @@ export function ImageGeneration() {
   const [count, setCount] = useState('1')
   const [referenceImage, setReferenceImage] = useState('')
   const [results, setResults] = useState<ImageGenerationResult[]>([])
-  const [history, setHistory] =
-    useState<ImageGenerationHistoryItem[]>(getImageHistory)
+  const [history, setHistory] = useState(() => getImageHistory(props.userId))
 
   const selectedModel = model || models[0]?.value || ''
   const selectedGroup =
@@ -104,7 +112,7 @@ export function ImageGeneration() {
         referenceImage: referenceImage.trim() || undefined,
         results: data,
       })
-      setHistory(saveImageHistoryItem(historyItem))
+      setHistory(saveImageHistoryItem(historyItem, props.userId))
     },
     onError: (error) => {
       toast.error(
@@ -264,7 +272,7 @@ export function ImageGeneration() {
         <ImageHistory
           history={history}
           onRestore={handleRestore}
-          onClear={() => setHistory(clearImageHistory())}
+          onClear={() => setHistory(clearImageHistory(props.userId))}
         />
       </div>
 
@@ -276,12 +284,12 @@ export function ImageGeneration() {
           </div>
         ) : (
           <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-            {results.map((item, index) => {
+            {results.map((item) => {
               const src = resolveImageSrc(item)
               if (!src) return null
               return (
                 <a
-                  key={index}
+                  key={src}
                   href={src}
                   target='_blank'
                   rel='noreferrer'

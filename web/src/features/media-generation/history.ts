@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { z } from 'zod'
+
 import type {
   ImageGenerationHistoryItem,
   VideoGenerationHistoryItem,
@@ -25,31 +27,91 @@ const IMAGE_HISTORY_KEY = 'media_generation_image_history'
 const VIDEO_HISTORY_KEY = 'media_generation_video_history'
 const HISTORY_LIMIT = 30
 
-function canUseStorage() {
-  try {
-    return typeof window !== 'undefined' && Boolean(window.localStorage)
-  } catch {
-    return false
-  }
-}
+const historyItem = z.object({
+  id: z.string().min(1),
+  createdAt: z.number(),
+  model: z.string(),
+  prompt: z.string(),
+  group: z.string().optional(),
+  size: z.string().optional(),
+})
+const imageHistoryItem = historyItem.extend({
+  quality: z.string().optional(),
+  referenceImage: z.string().optional(),
+  results: z.array(
+    z.object({
+      url: z.string().optional(),
+      b64_json: z.string().optional(),
+      revised_prompt: z.string().optional(),
+    })
+  ),
+})
+const videoHistoryItem = historyItem.extend({
+  updatedAt: z.number(),
+  mode: z
+    .enum(['text', 'first-frame', 'first-last-frame', 'continuation'])
+    .optional(),
+  image: z.string().optional(),
+  firstFrame: z.string().optional(),
+  lastFrame: z.string().optional(),
+  firstClip: z.string().optional(),
+  audioUrl: z.string().optional(),
+  negativePrompt: z.string().optional(),
+  template: z.string().optional(),
+  resolution: z.string().optional(),
+  ratio: z.string().optional(),
+  legacySize: z.string().optional(),
+  seconds: z.string().optional(),
+  promptExtend: z.boolean().optional(),
+  watermark: z.boolean().optional(),
+  audioEnabled: z.boolean().optional(),
+  shotType: z.string().optional(),
+  seed: z.string().optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+  task: z.object({
+    taskId: z.string(),
+    status: z.enum(['queued', 'in_progress', 'completed', 'failed']),
+    progress: z.number().min(0).max(100),
+    url: z.string().optional(),
+    errorMessage: z.string().optional(),
+    rawStatus: z.string().optional(),
+    upstreamStatus: z.string().optional(),
+    upstreamModel: z.string().optional(),
+    videoId: z.string().optional(),
+    action: z.string().optional(),
+    quota: z.number().optional(),
+  }),
+})
 
-function readHistory<T>(key: string): T[] {
-  if (!canUseStorage()) return []
+// Unscoped keys have no owner, so leave them untouched and never adopt them.
+function readHistory<T>(
+  key: string,
+  userId: number,
+  schema: z.ZodType<T>
+): T[] {
+  if (!Number.isSafeInteger(userId) || userId <= 0) return []
   try {
-    const value = window.localStorage.getItem(key)
+    const value = window.localStorage.getItem(`${key}:${userId}`)
     if (!value) return []
-    const parsed = JSON.parse(value)
-    return Array.isArray(parsed) ? (parsed as T[]) : []
+    const parsed: unknown = JSON.parse(value)
+    if (!Array.isArray(parsed)) return []
+    const valid: T[] = []
+    for (const entry of parsed) {
+      const result = schema.safeParse(entry)
+      if (result.success) valid.push(result.data)
+      if (valid.length === HISTORY_LIMIT) break
+    }
+    return valid
   } catch {
     return []
   }
 }
 
-function writeHistory<T>(key: string, items: T[]) {
-  if (!canUseStorage()) return
+function writeHistory<T>(key: string, userId: number, items: T[]) {
+  if (!Number.isSafeInteger(userId) || userId <= 0) return
   try {
     window.localStorage.setItem(
-      key,
+      `${key}:${userId}`,
       JSON.stringify(items.slice(0, HISTORY_LIMIT))
     )
   } catch {
@@ -71,21 +133,26 @@ export function createImageHistoryItem(
   }
 }
 
-export function getImageHistory(): ImageGenerationHistoryItem[] {
-  return readHistory<ImageGenerationHistoryItem>(IMAGE_HISTORY_KEY)
+export function getImageHistory(userId: number): ImageGenerationHistoryItem[] {
+  return readHistory(IMAGE_HISTORY_KEY, userId, imageHistoryItem)
 }
 
-export function saveImageHistoryItem(item: ImageGenerationHistoryItem) {
+export function saveImageHistoryItem(
+  item: ImageGenerationHistoryItem,
+  userId: number
+) {
   const next = [
     item,
-    ...getImageHistory().filter((historyItem) => historyItem.id !== item.id),
+    ...getImageHistory(userId).filter(
+      (historyItem) => historyItem.id !== item.id
+    ),
   ]
-  writeHistory(IMAGE_HISTORY_KEY, next)
+  writeHistory(IMAGE_HISTORY_KEY, userId, next)
   return next
 }
 
-export function clearImageHistory() {
-  writeHistory(IMAGE_HISTORY_KEY, [])
+export function clearImageHistory(userId: number) {
+  writeHistory(IMAGE_HISTORY_KEY, userId, [])
   return []
 }
 
@@ -101,14 +168,16 @@ export function createVideoHistoryItem(
   }
 }
 
-export function getVideoHistory(): VideoGenerationHistoryItem[] {
-  return readHistory<VideoGenerationHistoryItem>(VIDEO_HISTORY_KEY)
+export function getVideoHistory(userId: number): VideoGenerationHistoryItem[] {
+  return readHistory(VIDEO_HISTORY_KEY, userId, videoHistoryItem)
 }
 
-export function saveVideoHistoryItem(item: VideoGenerationHistoryItem) {
-  const existing = getVideoHistory().find(
-    (historyItem) => historyItem.id === item.id
-  )
+export function saveVideoHistoryItem(
+  item: VideoGenerationHistoryItem,
+  userId: number
+) {
+  const history = getVideoHistory(userId)
+  const existing = history.find((historyItem) => historyItem.id === item.id)
   const nextItem = {
     ...existing,
     ...item,
@@ -117,13 +186,13 @@ export function saveVideoHistoryItem(item: VideoGenerationHistoryItem) {
   }
   const next = [
     nextItem,
-    ...getVideoHistory().filter((historyItem) => historyItem.id !== item.id),
+    ...history.filter((historyItem) => historyItem.id !== item.id),
   ]
-  writeHistory(VIDEO_HISTORY_KEY, next)
+  writeHistory(VIDEO_HISTORY_KEY, userId, next)
   return next
 }
 
-export function clearVideoHistory() {
-  writeHistory(VIDEO_HISTORY_KEY, [])
+export function clearVideoHistory(userId: number) {
+  writeHistory(VIDEO_HISTORY_KEY, userId, [])
   return []
 }

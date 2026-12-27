@@ -646,12 +646,33 @@ export const STATIC_I18N_KEYS = [
   'Added successfully',
 
   // Disabled models
+  '10 minutes',
+  '30 minutes',
+  '1 hour',
+  '6 hours',
+  '24 hours',
   'Automatically disable models after repeated failures',
   'Add models to the disabled list after repeated request failures',
   'Has been invalidated',
   'Deleted',
   'Validity',
   'Actions',
+
+  // Media generation modes, history and quality options
+  'Text',
+  'Prompt only',
+  'First frame',
+  'Image to video',
+  'First + last',
+  'Keyframe transition',
+  'Continue',
+  'Extend a clip',
+  'text',
+  'first-frame',
+  'first-last-frame',
+  'continuation',
+  'standard',
+  'hd',
 
   // Sidebar modules
   'Chat Area',

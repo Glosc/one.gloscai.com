@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 /// <reference types="@rsbuild/core/types" />
 
 interface ImportMetaEnv {
+  readonly PUBLIC_TANSTACK_DEVTOOLS?: string
   readonly VITE_FIREBASE_API_KEY?: string
   readonly VITE_FIREBASE_AUTH_DOMAIN?: string
   readonly VITE_FIREBASE_PROJECT_ID?: string

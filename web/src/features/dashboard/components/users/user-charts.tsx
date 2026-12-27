@@ -22,7 +22,6 @@ import { CreditCard, Loader2, UserPlus, Users } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useTheme } from '@/context/theme-provider'
 import {
   Select,
   SelectContent,
@@ -32,6 +31,7 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useTheme } from '@/context/theme-provider'
 import {
   getUserPaymentTrendData,
   getUserQuotaDataByUsers,
@@ -51,6 +51,8 @@ import type {
   ProcessedUserChartData,
   UserChartsFilters,
 } from '@/features/dashboard/types'
+import { getPaymentMethodOptions } from '@/features/payment-logs/constants'
+import { PAYMENT_TYPES } from '@/features/wallet/constants'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
 import { VCHART_OPTION } from '@/lib/vchart'
@@ -99,17 +101,6 @@ const PAYMENT_STATUS_OPTIONS = [
   { value: 'failed', labelKey: 'Failed' },
   { value: 'expired', labelKey: 'Expired' },
 ] as const
-const PAYMENT_METHOD_OPTIONS = [
-  { value: 'all', labelKey: 'All Payment Methods' },
-  { value: 'epay', labelKey: 'Epay' },
-  { value: 'stripe', labelKey: 'Stripe' },
-  { value: 'creem', labelKey: 'Creem' },
-  { value: 'waffo', labelKey: 'Waffo' },
-  { value: 'waffo_pancake', labelKey: 'Waffo Pancake' },
-  { value: 'alipay_official', labelKey: 'Alipay' },
-  { value: 'wechat_pay_official', labelKey: 'WeChat Pay' },
-  { value: 'balance', labelKey: 'Balance' },
-] as const
 
 interface UserChartsProps {
   filters: UserChartsFilters
@@ -119,8 +110,7 @@ interface UserChartsProps {
 export function UserCharts(props: UserChartsProps) {
   const { t } = useTranslation()
   const { resolvedTheme } = useTheme()
-  const timeGranularity =
-    props.filters.timeGranularity || getSavedGranularity()
+  const timeGranularity = props.filters.timeGranularity || getSavedGranularity()
   const selectedRange =
     props.filters.selectedRange || getDefaultDays(timeGranularity)
   const topUserLimit = props.filters.topUserLimit || 10
@@ -131,6 +121,20 @@ export function UserCharts(props: UserChartsProps) {
 
   const [paymentStatus, setPaymentStatus] = useState('success')
   const [paymentMethod, setPaymentMethod] = useState('all')
+  const statusOptions = PAYMENT_STATUS_OPTIONS.map(({ value, labelKey }) => ({
+    value,
+    label: t(labelKey),
+  }))
+  const methodOptions = [
+    { value: 'all', label: t('All Payment Methods') },
+    // The trend endpoint groups Epay methods by provider.
+    { value: 'epay', label: t('Epay') },
+    ...getPaymentMethodOptions(t).filter(
+      ({ value }) =>
+        value !== PAYMENT_TYPES.ALIPAY && value !== PAYMENT_TYPES.WECHAT
+    ),
+    { value: 'balance', label: t('Balance') },
+  ]
   const timeRange = useMemo(() => {
     const { start, end } = getRollingDateRange(selectedRange)
     return {
@@ -310,36 +314,46 @@ export function UserCharts(props: UserChartsProps) {
 
       <div className='flex flex-wrap items-center gap-1.5 sm:gap-2'>
         <Select
+          items={statusOptions}
           value={paymentStatus}
           onValueChange={(value) => {
             if (value) setPaymentStatus(value)
           }}
         >
-          <SelectTrigger size='sm' className='min-w-32'>
+          <SelectTrigger
+            size='sm'
+            className='min-w-32'
+            aria-label={t('Status')}
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent alignItemWithTrigger={false}>
-            {PAYMENT_STATUS_OPTIONS.map((option) => (
+            {statusOptions.map((option) => (
               <SelectItem key={option.value} value={option.value}>
-                {t(option.labelKey)}
+                {option.label}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
 
         <Select
+          items={methodOptions}
           value={paymentMethod}
           onValueChange={(value) => {
             if (value) setPaymentMethod(value)
           }}
         >
-          <SelectTrigger size='sm' className='min-w-40'>
+          <SelectTrigger
+            size='sm'
+            className='min-w-40'
+            aria-label={t('Payment Method')}
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent alignItemWithTrigger={false}>
-            {PAYMENT_METHOD_OPTIONS.map((option) => (
+            {methodOptions.map((option) => (
               <SelectItem key={option.value} value={option.value}>
-                {t(option.labelKey)}
+                {option.label}
               </SelectItem>
             ))}
           </SelectContent>
