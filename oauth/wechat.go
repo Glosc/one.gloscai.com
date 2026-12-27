@@ -73,8 +73,9 @@ func (p *WeChatProvider) ExchangeToken(ctx context.Context, code string, c *gin.
 	client := http.Client{Timeout: 10 * time.Second}
 	res, err := client.Do(req)
 	if err != nil {
-		logger.LogError(ctx, fmt.Sprintf("[OAuth-WeChat] ExchangeToken error: %s", err.Error()))
-		return nil, NewOAuthErrorWithRaw(common.NewMessage(msgConnectFailed, map[string]any{"provider": "WeChat"}), err.Error())
+		// The request URL contains the authorization code and app secret.
+		logger.LogError(ctx, fmt.Sprintf("[OAuth-WeChat] ExchangeToken error: %T", err))
+		return nil, NewOAuthError(common.NewMessage(msgConnectFailed, map[string]any{"provider": "WeChat"}))
 	}
 	defer res.Body.Close()
 
@@ -173,7 +174,7 @@ func (p *WeChatProvider) fetchUserInfo(ctx context.Context, accessToken string, 
 	client := http.Client{Timeout: 10 * time.Second}
 	res, err := client.Do(req)
 	if err != nil {
-		logger.LogWarn(ctx, fmt.Sprintf("[OAuth-WeChat] GetUserInfo error: %s", err.Error()))
+		logger.LogWarn(ctx, fmt.Sprintf("[OAuth-WeChat] GetUserInfo error: %T", err))
 		return nil
 	}
 	defer res.Body.Close()

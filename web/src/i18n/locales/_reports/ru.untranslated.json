@@ -1,16 +1,23 @@
 {
+  "All Discounts": "All Discounts",
   "An alternative name for matching": "An alternative name for matching",
   "Are you sure you want to delete vendor \"{{name}}\"? This action cannot be undone.": "Are you sure you want to delete vendor \"{{name}}\"? This action cannot be undone.",
   "Delete Vendor": "Delete Vendor",
+  "Doubao": "Doubao",
   "failed": "failed",
   "LINUX DO Credit": "LINUX DO Credit",
+  "Mantle (Messages API)": "Mantle (Messages API)",
   "Midjourney": "Midjourney",
   "MidjourneyPlus": "MidjourneyPlus",
   "Optional alternative name used for matching during upstream sync": "Optional alternative name used for matching during upstream sync",
+  "Rebate ratio must be between 0 and 100": "Rebate ratio must be between 0 and 100",
+  "Responses WebSocket": "Responses WebSocket",
   "Search by name, alias or description...": "Search by name, alias or description...",
+  "SGLang": "SGLang",
   "Upgrade plaintext SMTP connection with STARTTLS before authentication": "Upgrade plaintext SMTP connection with STARTTLS before authentication",
   "Vendor created successfully": "Vendor created successfully",
   "Vendor Management": "Vendor Management",
   "Vendor Name": "Vendor Name",
-  "Vendor updated successfully": "Vendor updated successfully"
+  "Vendor updated successfully": "Vendor updated successfully",
+  "Zhipu GLM": "Zhipu GLM"
 }

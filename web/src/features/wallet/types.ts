@@ -318,8 +318,10 @@ export interface TopupRecord {
   user_id: number
   /** Username, returned for admin payment log queries */
   username?: string
-  /** Topup amount (quota) */
+  /** Price units at checkout, including fractional purchases. */
   amount: number
+  /** Exact credit on orders created with a quota snapshot. */
+  credit_quota?: number
   /** Payment amount (actual money paid) */
   money: number
   /** Trade/order number */

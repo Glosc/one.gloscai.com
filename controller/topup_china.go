@@ -26,7 +26,6 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
-	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
 )
@@ -80,14 +79,9 @@ func requestOfficialAmount(c *gin.Context, enabled bool, minTopup int, unitPrice
 		return
 	}
 
-	minAmount := getMinTopupWithConfigured(minTopup)
-	if req.Amount < minAmount {
-		c.JSON(http.StatusOK, gin.H{"message": "error", "data": fmt.Sprintf("充值数量不能小于 %d", minAmount)})
-		return
-	}
-
 	id := c.GetInt("id")
-	if rejectInvalidTopUpQuota(c, id, req.Amount) {
+	quantity, ok := checkedTopUpQuantity(c, id, req.Amount, minimumTopUp(minTopup))
+	if !ok {
 		return
 	}
 	group, err := model.GetUserGroup(id, true)
@@ -95,7 +89,7 @@ func requestOfficialAmount(c *gin.Context, enabled bool, minTopup int, unitPrice
 		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "获取用户分组失败"})
 		return
 	}
-	payMoney := getPayMoneyWithUnitPrice(req.Amount, group, unitPrice)
+	payMoney := quantity.payMoney(unitPrice, group)
 	if payMoney <= 0.01 {
 		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "充值金额过低"})
 		return
@@ -198,14 +192,9 @@ func requestOfficialPay(
 		return
 	}
 
-	minAmount := getMinTopupWithConfigured(minTopup)
-	if req.Amount < minAmount {
-		c.JSON(http.StatusOK, gin.H{"message": "error", "data": fmt.Sprintf("充值数量不能小于 %d", minAmount)})
-		return
-	}
-
 	id := c.GetInt("id")
-	if rejectInvalidTopUpQuota(c, id, req.Amount) {
+	quantity, ok := checkedTopUpQuantity(c, id, req.Amount, minimumTopUp(minTopup))
+	if !ok {
 		return
 	}
 	group, err := model.GetUserGroup(id, true)
@@ -214,24 +203,14 @@ func requestOfficialPay(
 		return
 	}
 
-	payMoney := getPayMoneyWithUnitPrice(req.Amount, group, unitPrice)
+	payMoney := quantity.payMoney(unitPrice, group)
 	if payMoney < 0.01 {
 		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "充值金额过低"})
 		return
 	}
 
 	tradeNo := newOfficialTradeNo(provider, id)
-	amount := normalizeTopUpAmountForStorage(req.Amount)
-	topUp := &model.TopUp{
-		UserId:          id,
-		Amount:          amount,
-		Money:           payMoney,
-		TradeNo:         tradeNo,
-		PaymentMethod:   expectedMethod,
-		PaymentProvider: provider,
-		CreateTime:      time.Now().Unix(),
-		Status:          common.TopUpStatusPending,
-	}
+	topUp := quantity.pendingOrder(id, tradeNo, provider, expectedMethod, payMoney)
 	if err := topUp.Insert(); err != nil {
 		logger.LogError(c.Request.Context(), fmt.Sprintf("官方支付 创建充值订单失败 provider=%s user_id=%d trade_no=%s amount=%d error=%q", provider, id, tradeNo, req.Amount, err.Error()))
 		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "创建订单失败"})
@@ -250,15 +229,6 @@ func requestOfficialPay(
 	response.OrderID = tradeNo
 	logger.LogInfo(c.Request.Context(), fmt.Sprintf("官方支付 充值订单创建成功 provider=%s user_id=%d trade_no=%s amount=%d money=%.2f", provider, id, tradeNo, req.Amount, payMoney))
 	c.JSON(http.StatusOK, gin.H{"message": "success", "data": response})
-}
-
-func normalizeTopUpAmountForStorage(amount int64) int64 {
-	if operation_setting.GetQuotaDisplayType() != operation_setting.QuotaDisplayTypeTokens {
-		return amount
-	}
-	dAmount := decimal.NewFromInt(amount)
-	dQuotaPerUnit := decimal.NewFromFloat(common.QuotaPerUnit)
-	return dAmount.Div(dQuotaPerUnit).IntPart()
 }
 
 func newOfficialTradeNo(provider string, userId int) string {

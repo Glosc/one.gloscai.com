@@ -316,6 +316,21 @@ export interface AddMissingModelsResponse {
   }
 }
 
+export type ModelSquareUsage = {
+  model_name: string
+  icon?: string
+  vendor_name?: string
+  vendor_icon?: string
+  requests: number
+  tokens: number
+}
+
+export interface ModelSquareUsageResponse {
+  success: boolean
+  message?: string
+  data?: ModelSquareUsage[]
+}
+
 /**
  * Prefill groups response
  */

@@ -40,6 +40,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
 import { useCanEditModelPricing } from '@/features/model-pricing/api'
+import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { handleAutoMatchModelVendors } from '../lib'
 import { useModels } from './models-provider'
@@ -62,6 +64,10 @@ export function ModelsPrimaryButtons() {
     }
   }
   const canPrice = useCanEditModelPricing()
+  // The order is a site setting, which only the root user can save.
+  const isRoot = useAuthStore(
+    (state) => state.auth.user?.role === ROLE.SUPER_ADMIN
+  )
 
   const handleCreateModel = () => {
     setCurrentRow(null)
@@ -100,6 +106,15 @@ export function ModelsPrimaryButtons() {
           <Plus className='h-4 w-4' />
           {t('Add Model')}
         </Button>
+        {isRoot && (
+          <Button
+            onClick={() => setOpen('model-square-order')}
+            variant='outline'
+            size='sm'
+          >
+            {t('Model square order')}
+          </Button>
+        )}
 
         {/* More Actions */}
         <DropdownMenu>

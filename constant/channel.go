@@ -63,6 +63,7 @@ const (
 	ChannelTypeTaskPlugin     = 63
 	ChannelTypeVLLM           = 64
 	ChannelTypeSGLang         = 65
+	ChannelTypeOpenCode       = 66
 	ChannelTypeDummy          // this one is only for count, do not add any channel after this
 
 )
@@ -131,11 +132,12 @@ var ChannelBaseURLs = []string{
 	"https://api.individual.githubcopilot.com", //58
 	"", //59
 	"https://ark.cn-beijing.volces.com/api/plan/v3", //60
-	"", //61
-	"", //62
-	"", //63
-	"", //64
-	"", //65
+	"",                                     //61
+	"",                                     //62
+	"",                                     //63
+	"",                                     //64
+	"",                                     //65
+	"https://opencode.ai/inference/openai", //66
 }
 
 func GetChannelBaseURL(channelType int) string {
@@ -208,6 +210,7 @@ var ChannelTypeNames = map[int]string{
 	ChannelTypeTaskPlugin:     "Task Plugin",
 	ChannelTypeVLLM:           "vLLM",
 	ChannelTypeSGLang:         "SGLang",
+	ChannelTypeOpenCode:       "OpenCode",
 }
 
 func GetChannelTypeName(channelType int) string {

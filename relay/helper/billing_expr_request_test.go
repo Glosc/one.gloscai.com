@@ -2,41 +2,53 @@ package helper
 
 import (
 	"bytes"
-	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/gin-gonic/gin"
 	"github.com/samber/lo"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/tidwall/gjson"
 )
 
 func TestResolveIncomingBillingExprRequestInput(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	recorder := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
-	ctx.Request.Header.Set("Content-Type", "application/json")
-
 	body := []byte(`{"service_tier":"fast"}`)
-	ctx.Request.Body = io.NopCloser(bytes.NewReader(body))
-	ctx.Set(common.KeyRequestBody, body)
+	for _, tc := range []struct {
+		name      string
+		frozen    *billingexpr.RequestInput
+		readsBody bool
+		wantBody  []byte
+	}{
+		{name: "param expression reads the body", readsBody: true, wantBody: body},
+		{name: "expression without param leaves the body unread"},
+		{name: "later param expression reads a body the snapshot skipped", frozen: &billingexpr.RequestInput{}, readsBody: true, wantBody: body},
+		{name: "frozen body is kept", frozen: &billingexpr.RequestInput{Body: []byte(`{"service_tier":"flex"}`)}, readsBody: true, wantBody: []byte(`{"service_tier":"flex"}`)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
+			ctx.Request.Header.Set("Content-Type", "application/json")
+			t.Cleanup(func() { common.CleanupBodyStorage(ctx) })
+			info := &relaycommon.RelayInfo{
+				RequestHeaders:      map[string]string{"Content-Type": "application/json"},
+				BillingRequestInput: tc.frozen,
+			}
 
-	info := &relaycommon.RelayInfo{
-		RequestHeaders: map[string]string{"Content-Type": "application/json"},
+			input, err := ResolveIncomingBillingExprRequestInput(ctx, info, tc.readsBody)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantBody, input.Body)
+			assert.Equal(t, "application/json", input.Headers["Content-Type"])
+		})
 	}
-
-	input, err := ResolveIncomingBillingExprRequestInput(ctx, info)
-	require.NoError(t, err)
-	require.Equal(t, body, input.Body)
-	require.Equal(t, "application/json", input.Headers["Content-Type"])
 }
 
 func TestResolveIncomingBillingExprRequestInputMultipart(t *testing.T) {
@@ -62,14 +74,14 @@ func TestResolveIncomingBillingExprRequestInputMultipart(t *testing.T) {
 	)
 	ctx.Request.Header.Set("Content-Type", writer.FormDataContentType())
 
-	input, err := ResolveIncomingBillingExprRequestInput(ctx, nil)
+	input, err := ResolveIncomingBillingExprRequestInput(ctx, nil, true)
 	require.NoError(t, err)
-	require.Equal(t, "whisper-1", gjson.GetBytes(input.Body, "model").String())
-	require.Equal(t, "vip", gjson.GetBytes(input.Body, "group").String())
-	require.Equal(t, "verbose_json", gjson.GetBytes(input.Body, "response_format").String())
-	require.Equal(t, "sample.wav", gjson.GetBytes(input.Body, "file_name").String())
-	require.Equal(t, float64(len("audio-data")), gjson.GetBytes(input.Body, "file_size").Float())
-	require.Equal(t, "sample.wav", gjson.GetBytes(input.Body, "files.file.filename").String())
+	require.Equal(t, "whisper-1", ojson.GetBytes(input.Body, "model").String())
+	require.Equal(t, "vip", ojson.GetBytes(input.Body, "group").String())
+	require.Equal(t, "verbose_json", ojson.GetBytes(input.Body, "response_format").String())
+	require.Equal(t, "sample.wav", ojson.GetBytes(input.Body, "file_name").String())
+	require.Equal(t, float64(len("audio-data")), ojson.GetBytes(input.Body, "file_size").Float())
+	require.Equal(t, "sample.wav", ojson.GetBytes(input.Body, "files.file.filename").String())
 
 	form, err := common.ParseMultipartFormReusable(ctx)
 	require.NoError(t, err)
@@ -91,10 +103,10 @@ func TestResolveIncomingBillingExprRequestInputAudioSpeechEstimate(t *testing.T)
 
 	input, err := ResolveIncomingBillingExprRequestInput(ctx, &relaycommon.RelayInfo{
 		RelayMode: relayconstant.RelayModeAudioSpeech,
-	})
+	}, true)
 	require.NoError(t, err)
-	require.Equal(t, "hello world from the v1 api", gjson.GetBytes(input.Body, "input").String())
-	require.Greater(t, gjson.GetBytes(input.Body, "estimated_duration").Float(), 0.0)
+	require.Equal(t, "hello world from the v1 api", ojson.GetBytes(input.Body, "input").String())
+	require.Greater(t, ojson.GetBytes(input.Body, "estimated_duration").Float(), 0.0)
 }
 
 func TestResolveIncomingBillingExprRequestInputNormalizesTaskRequest(t *testing.T) {
@@ -110,7 +122,7 @@ func TestResolveIncomingBillingExprRequestInputNormalizesTaskRequest(t *testing.
 	ctx.Request.Header.Set("Content-Type", "application/json")
 	ctx.Set("task_request", relaycommon.TaskSubmitReq{
 		Model: "veo-3.1",
-		Metadata: map[string]interface{}{
+		Metadata: map[string]any{
 			"resolution":      "4K",
 			"durationSeconds": float64(8),
 		},
@@ -118,11 +130,11 @@ func TestResolveIncomingBillingExprRequestInputNormalizesTaskRequest(t *testing.
 
 	input, err := ResolveIncomingBillingExprRequestInput(ctx, &relaycommon.RelayInfo{
 		RelayMode: relayconstant.RelayModeVideoSubmit,
-	})
+	}, true)
 	require.NoError(t, err)
-	require.Equal(t, "4k", gjson.GetBytes(input.Body, "resolution").String())
-	require.Equal(t, "4K", gjson.GetBytes(input.Body, "metadata.resolution").String())
-	require.Equal(t, float64(8), gjson.GetBytes(input.Body, "metadata.durationSeconds").Float())
+	require.Equal(t, "4k", ojson.GetBytes(input.Body, "resolution").String())
+	require.Equal(t, "4K", ojson.GetBytes(input.Body, "metadata.resolution").String())
+	require.Equal(t, float64(8), ojson.GetBytes(input.Body, "metadata.durationSeconds").Float())
 }
 
 func TestResolveIncomingBillingExprRequestInputNormalizesTaskSize(t *testing.T) {
@@ -140,11 +152,11 @@ func TestResolveIncomingBillingExprRequestInputNormalizesTaskSize(t *testing.T) 
 
 	input, err := ResolveIncomingBillingExprRequestInput(ctx, &relaycommon.RelayInfo{
 		RelayMode: relayconstant.RelayModeVideoSubmit,
-	})
+	}, true)
 	require.NoError(t, err)
-	require.Equal(t, "1080p", gjson.GetBytes(input.Body, "resolution").String())
-	require.Equal(t, "1792x1024", gjson.GetBytes(input.Body, "size").String())
-	require.Equal(t, "5", gjson.GetBytes(input.Body, "seconds").String())
+	require.Equal(t, "1080p", ojson.GetBytes(input.Body, "resolution").String())
+	require.Equal(t, "1792x1024", ojson.GetBytes(input.Body, "size").String())
+	require.Equal(t, "5", ojson.GetBytes(input.Body, "seconds").String())
 }
 
 func TestNormalizeTaskBillingResolutionAliases(t *testing.T) {
@@ -174,7 +186,7 @@ func TestBuildBillingExprRequestInputFromRequest(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "application/json", input.Headers["Content-Type"])
 	require.Equal(t, "1", input.Headers["X-Test"])
-	require.True(t, gjson.GetBytes(input.Body, "stream").Bool())
-	require.Equal(t, "user", gjson.GetBytes(input.Body, "messages.0.role").String())
-	require.Equal(t, float64(3000), gjson.GetBytes(input.Body, "max_tokens").Float())
+	require.True(t, ojson.GetBytes(input.Body, "stream").Bool())
+	require.Equal(t, "user", ojson.GetBytes(input.Body, "messages.0.role").String())
+	require.Equal(t, float64(3000), ojson.GetBytes(input.Body, "max_tokens").Float())
 }

@@ -393,18 +393,21 @@ export function ModelsTable() {
             title: t('Vendor'),
             options: vendorFilterOptions,
             singleSelect: true,
+            translateOptionLabels: false,
           },
           {
             columnId: 'tags',
             title: t('Tags'),
             options: tagFilterOptions,
             singleSelect: true,
+            translateOptionLabels: false,
           },
           {
             columnId: 'categories',
             title: t('Categories'),
             options: categoryFilterOptions,
             singleSelect: true,
+            translateOptionLabels: false,
           },
           {
             columnId: 'sync_official',

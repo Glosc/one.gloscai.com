@@ -85,7 +85,9 @@ func TestLinuxDOCreditPayMoneyUsesIndependentRatio(t *testing.T) {
 	t.Cleanup(func() { setting.LinuxDOCreditUnitPrice = previousRatio })
 	setting.LinuxDOCreditUnitPrice = 2.5
 
-	assert.InDelta(t, 25, linuxDOCreditPayMoney(10, ""), 0.000001)
+	quantity, err := parseTopUpQuantity(10)
+	require.NoError(t, err)
+	assert.InDelta(t, 25, linuxDOCreditPayMoney(quantity, ""), 0.000001)
 }
 
 func TestLinuxDOCreditTopUpAmountBounds(t *testing.T) {

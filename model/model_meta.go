@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/relaykit/match"
 
 	"gorm.io/gorm"
 )
@@ -76,13 +77,13 @@ type Model struct {
 func (mi *Model) MatchesName(name string) bool {
 	switch mi.NameRule {
 	case NameRulePrefix:
-		return strings.HasPrefix(name, mi.ModelName)
+		return match.Prefix.Match(name, mi.ModelName)
 	case NameRuleSuffix:
-		return strings.HasSuffix(name, mi.ModelName)
+		return match.Suffix.Match(name, mi.ModelName)
 	case NameRuleContains:
-		return strings.Contains(name, mi.ModelName)
+		return match.Contains.Match(name, mi.ModelName)
 	default:
-		return name == mi.ModelName
+		return match.Exact.Match(name, mi.ModelName)
 	}
 }
 
@@ -695,8 +696,13 @@ func DeleteModelMetadata(ids []int, removeFromChannels, removePricing bool) (Mod
 	if err != nil {
 		return ModelDeleteResult{}, err
 	}
+	if removePricing {
+		// The other path bumps in metadataTransaction.
+		BumpSyncTopic(SyncTopicModels)
+	}
 	if result.UpdatedChannels > 0 {
 		InitChannelCache()
+		BumpSyncTopic(SyncTopicChannels)
 	}
 	RefreshPricing()
 	return result, nil

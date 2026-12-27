@@ -35,6 +35,7 @@ import type {
   PreviewUpstreamDiffResponse,
   MissingModelsResponse,
   AddMissingModelsResponse,
+  ModelSquareUsageResponse,
   PrefillGroupsResponse,
   SyncLocale,
   SyncSource,
@@ -298,6 +299,17 @@ export async function getMissingModels(): Promise<MissingModelsResponse> {
  */
 export async function addMissingModels(): Promise<AddMissingModelsResponse> {
   const res = await api.post('/api/models/missing')
+  return res.data
+}
+
+/**
+ * Get every model square model with its usage over the last days, for the
+ * model square order
+ */
+export async function getModelSquareUsage(
+  days: number
+): Promise<ModelSquareUsageResponse> {
+  const res = await api.get('/api/models/square_usage', { params: { days } })
   return res.data
 }
 

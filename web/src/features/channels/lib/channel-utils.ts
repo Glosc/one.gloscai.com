@@ -57,6 +57,7 @@ export function getChannelTypeIcon(type: number): string {
     62: 'NewAPI', // New API
     64: 'Vllm', // vLLM
     65: 'SGLang', // SGLang
+    66: 'OpenCode', // OpenCode
     3: 'Azure', // Azure
 
     // Anthropic

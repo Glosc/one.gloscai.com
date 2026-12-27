@@ -38,6 +38,8 @@ export const CHANNEL_TYPE_VLLM = 64
 
 export const CHANNEL_TYPE_SGLANG = 65
 
+export const CHANNEL_TYPE_OPENCODE = 66
+
 export const CHANNEL_TYPES = {
   0: 'Unknown',
   1: 'OpenAI',
@@ -101,6 +103,7 @@ export const CHANNEL_TYPES = {
   63: 'Task Plugin',
   64: 'vLLM',
   65: 'SGLang',
+  66: 'OpenCode',
 } as const
 
 export type ChannelProviderPresentation = {
@@ -186,6 +189,7 @@ export const CHANNEL_PROVIDER_PRESENTATION: Partial<
   },
   64: { descriptionKey: 'Connect to self-hosted models served by vLLM' },
   65: { descriptionKey: 'Connect to self-hosted models served by SGLang' },
+  66: { descriptionKey: 'Connect to OpenCode model inference services' },
 } satisfies Record<
   Exclude<keyof typeof CHANNEL_TYPES, 0 | typeof CHANNEL_TYPE_TASK_PLUGIN>,
   ChannelProviderPresentation
@@ -193,8 +197,8 @@ export const CHANNEL_PROVIDER_PRESENTATION: Partial<
 
 const CHANNEL_TYPE_DISPLAY_ORDER: number[] = [
   58, 60, 1, 14, 24, 33, 43, 3, 41, 17, 45, 25, 26, 23, 48, 62, 59, 61, 63, 42,
-  34, 20, 4, 64, 40, 27, 15, 46, 18, 31, 35, 49, 19, 47, 37, 38, 39, 11, 8, 57,
-  22, 21, 44, 2, 5, 36, 50, 51, 52, 53, 54, 55, 56,
+  34, 20, 66, 4, 64, 40, 27, 15, 46, 18, 31, 35, 49, 19, 47, 37, 38, 39, 11, 8,
+  57, 22, 21, 44, 2, 5, 36, 50, 51, 52, 53, 54, 55, 56,
 ]
 
 export const CHANNEL_TYPE_OPTIONS: { value: number; label: string }[] = (() => {
@@ -525,6 +529,7 @@ export const MODEL_FETCHABLE_TYPES = new Set([
   40,
   42,
   43,
+  45,
   47,
   48,
   57,
@@ -533,8 +538,11 @@ export const MODEL_FETCHABLE_TYPES = new Set([
   62,
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
+  CHANNEL_TYPE_OPENCODE,
 ])
 
+// A plugin channel relays the formats its plugin's routes serve, so it takes
+// every field control, as an Advanced Custom channel does.
 export const FIELD_PASSTHROUGH_TYPES = new Set([
   1,
   14,
@@ -542,6 +550,7 @@ export const FIELD_PASSTHROUGH_TYPES = new Set([
   59,
   61,
   CHANNEL_TYPE_NEW_API,
+  CHANNEL_TYPE_TASK_PLUGIN,
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
 ])
@@ -552,6 +561,7 @@ export const OPENAI_FIELD_PASSTHROUGH_TYPES = new Set([
   59,
   61,
   CHANNEL_TYPE_NEW_API,
+  CHANNEL_TYPE_TASK_PLUGIN,
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
 ])
@@ -561,6 +571,7 @@ export const CLAUDE_FIELD_PASSTHROUGH_TYPES = new Set([
   59,
   61,
   CHANNEL_TYPE_NEW_API,
+  CHANNEL_TYPE_TASK_PLUGIN,
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
 ])
@@ -580,6 +591,7 @@ export const TYPE_TO_KEY_PROMPT: Record<number, string> = {
   62: 'Enter API key for this channel',
   64: 'vLLM API key, or EMPTY if authentication is disabled',
   65: 'SGLang API key, or EMPTY if authentication is disabled',
+  66: 'OpenCode API Key',
 }
 
 export const CHANNEL_TYPE_WARNINGS: Record<number, string> = {

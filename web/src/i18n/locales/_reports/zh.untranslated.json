@@ -1,5 +1,10 @@
 {
+  "All Discounts": "All Discounts",
+  "Doubao": "Doubao",
   "LINUX DO Credit": "LINUX DO Credit",
   "Midjourney": "Midjourney",
-  "MidjourneyPlus": "MidjourneyPlus"
+  "MidjourneyPlus": "MidjourneyPlus",
+  "Rebate ratio must be between 0 and 100": "Rebate ratio must be between 0 and 100",
+  "Responses WebSocket": "Responses WebSocket",
+  "SGLang": "SGLang"
 }

@@ -17,7 +17,6 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
-	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
 )
@@ -53,16 +52,16 @@ func linuxDOCreditPaymentURL() (string, error) {
 	return gateway.String(), nil
 }
 
-func linuxDOCreditPayMoney(amount int64, group string) float64 {
-	return getPayMoneyWithUnitPrice(amount, group, setting.LinuxDOCreditUnitPrice)
+func linuxDOCreditPayMoney(quantity topUpQuantity, group string) float64 {
+	return quantity.payMoney(setting.LinuxDOCreditUnitPrice, group)
 }
 
 func validateLinuxDOCreditTopUpAmount(amount int64) error {
-	minimum := getMinTopupWithConfigured(setting.LinuxDOCreditMinTopUp)
+	minimum := minimumTopUp(setting.LinuxDOCreditMinTopUp)
 	if amount < minimum {
 		return fmt.Errorf("充值数量不能小于 %d", minimum)
 	}
-	maximum := getMinTopupWithConfigured(linuxDOCreditMaxTopUp)
+	maximum := minimumTopUp(linuxDOCreditMaxTopUp)
 	if amount > maximum {
 		return fmt.Errorf("充值数量不能大于 %d", maximum)
 	}
@@ -83,7 +82,8 @@ func RequestLinuxDOCreditAmount(c *gin.Context) {
 		common.ApiErrorMsg(c, err.Error())
 		return
 	}
-	if rejectInvalidTopUpQuota(c, c.GetInt("id"), req.Amount) {
+	quantity, ok := checkedTopUpQuantity(c, c.GetInt("id"), req.Amount, minimumTopUp(setting.LinuxDOCreditMinTopUp))
+	if !ok {
 		return
 	}
 	group, err := model.GetUserGroup(c.GetInt("id"), true)
@@ -91,7 +91,7 @@ func RequestLinuxDOCreditAmount(c *gin.Context) {
 		common.ApiErrorMsg(c, "获取用户分组失败")
 		return
 	}
-	payMoney := linuxDOCreditPayMoney(req.Amount, group)
+	payMoney := linuxDOCreditPayMoney(quantity, group)
 	if payMoney < 0.01 {
 		common.ApiErrorMsg(c, "充值金额过低")
 		return
@@ -113,7 +113,8 @@ func RequestLinuxDOCreditPay(c *gin.Context) {
 		common.ApiErrorMsg(c, err.Error())
 		return
 	}
-	if rejectInvalidTopUpQuota(c, c.GetInt("id"), req.Amount) {
+	quantity, ok := checkedTopUpQuantity(c, c.GetInt("id"), req.Amount, minimumTopUp(setting.LinuxDOCreditMinTopUp))
+	if !ok {
 		return
 	}
 	group, err := model.GetUserGroup(c.GetInt("id"), true)
@@ -121,7 +122,7 @@ func RequestLinuxDOCreditPay(c *gin.Context) {
 		common.ApiErrorMsg(c, "获取用户分组失败")
 		return
 	}
-	payMoney := linuxDOCreditPayMoney(req.Amount, group)
+	payMoney := linuxDOCreditPayMoney(quantity, group)
 	if payMoney < 0.01 {
 		common.ApiErrorMsg(c, "充值金额过低")
 		return
@@ -147,20 +148,7 @@ func RequestLinuxDOCreditPay(c *gin.Context) {
 	}
 	params["sign"] = linuxDOCreditSign(params, setting.LinuxDOCreditSecret)
 
-	amount := req.Amount
-	if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens {
-		amount = decimal.NewFromInt(amount).Div(decimal.NewFromFloat(common.QuotaPerUnit)).IntPart()
-	}
-	topUp := &model.TopUp{
-		UserId:          userID,
-		Amount:          amount,
-		Money:           payMoney,
-		TradeNo:         tradeNo,
-		PaymentMethod:   model.PaymentMethodLinuxDOCredit,
-		PaymentProvider: model.PaymentProviderLinuxDOCredit,
-		CreateTime:      time.Now().Unix(),
-		Status:          common.TopUpStatusPending,
-	}
+	topUp := quantity.pendingOrder(userID, tradeNo, model.PaymentProviderLinuxDOCredit, model.PaymentMethodLinuxDOCredit, payMoney)
 	if err := topUp.Insert(); err != nil {
 		logger.LogError(c.Request.Context(), fmt.Sprintf("LINUX DO Credit 创建充值订单失败 user_id=%d trade_no=%s error=%q", userID, tradeNo, err.Error()))
 		common.ApiErrorMsg(c, "创建订单失败")

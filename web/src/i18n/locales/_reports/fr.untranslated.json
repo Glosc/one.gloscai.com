@@ -1,4 +1,5 @@
 {
   "Are you sure you want to delete vendor \"{{name}}\"? This action cannot be undone.": "Are you sure you want to delete vendor \"{{name}}\"? This action cannot be undone.",
+  "Rebate ratio must be between 0 and 100": "Rebate ratio must be between 0 and 100",
   "Search by name, alias or description...": "Search by name, alias or description..."
 }
